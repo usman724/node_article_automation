@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generated Articles - Wonder Backend</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .articles-container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .articles-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .articles-header h2 {
+            color: #333;
+            font-size: 1.8em;
+        }
+
+        .refresh-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .refresh-btn:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            font-size: 1.2em;
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 4px solid #c33;
+        }
+
+        .articles-list {
+            display: grid;
+            gap: 20px;
+        }
+
+        .article-card {
+            background: #f8f9fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 20px;
+            transition: all 0.3s;
+        }
+
+        .article-card:hover {
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transform: translateY(-2px);
+        }
+
+        .article-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 15px;
+        }
+
+        .article-title {
+            font-size: 1.4em;
+            color: #333;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .article-meta {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        .meta-badge {
+            background: #e8eaf6;
+            color: #667eea;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 500;
+        }
+
+        .meta-badge.type-helpdesk {
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+
+        .meta-badge.type-blog {
+            background: #f3e5f5;
+            color: #7b1fa2;
+        }
+
+        .article-preview {
+            color: #666;
+            line-height: 1.6;
+            margin-bottom: 15px;
+        }
+
+        .article-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.95em;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .btn-view {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-view:hover {
+            background: #5568d3;
+        }
+
+        .btn-delete {
+            background: #f44336;
+            color: white;
+        }
+
+        .btn-delete:hover {
+            background: #d32f2f;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            overflow: auto;
+        }
+
+        .modal-content {
+            background: white;
+            margin: 20px auto;
+            padding: 0;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 900px;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        .modal-header {
+            padding: 25px 30px;
+            border-bottom: 2px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 12px 12px 0 0;
+        }
+
+        .modal-header h2 {
+            font-size: 1.8em;
+            margin: 0;
+        }
+
+        .close-btn {
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: none;
+            font-size: 2em;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+
+        .close-btn:hover {
+            background: rgba(255,255,255,0.3);
+            transform: rotate(90deg);
+        }
+
+        .modal-body {
+            padding: 30px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .article-content {
+            line-height: 1.8;
+            color: #333;
+        }
+
+        .article-content h1,
+        .article-content h2,
+        .article-content h3 {
+            margin-top: 30px;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .article-content h1 {
+            font-size: 2.2em;
+            border-bottom: 3px solid #667eea;
+            padding-bottom: 10px;
+        }
+
+        .article-content h2 {
+            font-size: 1.8em;
+            color: #667eea;
+        }
+
+        .article-content h3 {
+            font-size: 1.4em;
+            color: #764ba2;
+        }
+
+        .article-content p {
+            margin-bottom: 15px;
+        }
+
+        .article-content code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        .article-content pre {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 20px 0;
+        }
+
+        .article-content pre code {
+            background: none;
+            padding: 0;
+            color: inherit;
+        }
+
+        .article-content ul,
+        .article-content ol {
+            margin: 15px 0;
+            padding-left: 30px;
+        }
+
+        .article-content li {
+            margin-bottom: 8px;
+        }
+
+        .article-content blockquote {
+            border-left: 4px solid #667eea;
+            padding-left: 20px;
+            margin: 20px 0;
+            color: #666;
+            font-style: italic;
+        }
+
+        .article-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        .article-content table th,
+        .article-content table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+
+        .article-content table th {
+            background: #667eea;
+            color: white;
+        }
+
+        .article-content img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            margin: 20px 0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            display: block;
+        }
+
+        .article-screenshot {
+            max-width: 100% !important;
+            height: auto !important;
+            border-radius: 8px !important;
+            margin: 20px 0 !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1) !important;
+            display: block !important;
+        }
+
+        .screenshot-container {
+            margin: 30px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .screenshot-container img {
+            width: 100%;
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            margin: 0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .screenshot-label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .screenshot-alt-text {
+            color: #666;
+            font-size: 0.9em;
+            margin-top: 10px;
+            font-style: italic;
+        }
+
+        .screenshots-section {
+            margin: 30px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+        }
+
+        .screenshots-section h3 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.3em;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+
+        .empty-state svg {
+            width: 100px;
+            height: 100px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .empty-state h3 {
+            font-size: 1.5em;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📚 Generated Articles</h1>
+            <p>View and manage your AI-generated articles</p>
+        </div>
+
+        <div class="articles-container">
+            <div class="articles-header">
+                <h2>Articles</h2>
+                <button class="refresh-btn" onclick="loadArticles()">🔄 Refresh</button>
+            </div>
+
+            <div id="loading" class="loading">Loading articles...</div>
+            <div id="error" class="error" style="display: none;"></div>
+            <div id="articles-list" class="articles-list"></div>
+        </div>
+    </div>
+
+    <!-- Modal for viewing article -->
+    <div id="articleModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Article</h2>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="articleContent" class="article-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:3001';
+
+        // Load articles on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadArticles();
+        });
+
+        async function loadArticles() {
+            const loadingEl = document.getElementById('loading');
+            const errorEl = document.getElementById('error');
+            const articlesListEl = document.getElementById('articles-list');
+
+            loadingEl.style.display = 'block';
+            errorEl.style.display = 'none';
+            articlesListEl.innerHTML = '';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/articles`);
+                const data = await response.json();
+
+                loadingEl.style.display = 'none';
+
+                if (!data.success) {
+                    throw new Error(data.error || 'Failed to load articles');
+                }
+
+                if (data.articles.length === 0) {
+                    articlesListEl.innerHTML = `
+                        <div class="empty-state">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                                <line x1="16" y1="13" x2="8" y2="13"></line>
+                                <line x1="16" y1="17" x2="8" y2="17"></line>
+                                <polyline points="10 9 9 9 8 9"></polyline>
+                            </svg>
+                            <h3>No articles yet</h3>
+                            <p>Generate your first article using the API</p>
+                        </div>
+                    `;
+                    return;
+                }
+
+                articlesListEl.innerHTML = data.articles.map(article => `
+                    <div class="article-card">
+                        <div class="article-header">
+                            <div>
+                                <div class="article-title">${escapeHtml(article.title)}</div>
+                                <div class="article-meta">
+                                    <span class="meta-badge type-${article.articleType}">${article.articleType}</span>
+                                    <span class="meta-badge">${article.integrations.join(', ')}</span>
+                                    <span class="meta-badge">${formatDate(article.createdAt)}</span>
+                                    <span class="meta-badge">Confidence: ${article.researchConfidence}</span>
+                                    ${article.screenshotsGenerated ? '<span class="meta-badge" style="background:#10b981;">📸 Screenshots</span>' : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="article-preview">${escapeHtml(article.contentPreview)}...</div>
+                        <div class="article-actions">
+                            <button class="btn btn-view" onclick="viewArticle('${article.id}')">👁️ View Article</button>
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (error) {
+                loadingEl.style.display = 'none';
+                errorEl.textContent = `Error: ${error.message}`;
+                errorEl.style.display = 'block';
+                console.error('Error loading articles:', error);
+            }
+        }
+
+        async function viewArticle(articleId) {
+            const modal = document.getElementById('articleModal');
+            const modalTitle = document.getElementById('modalTitle');
+            const articleContent = document.getElementById('articleContent');
+
+            modalTitle.textContent = 'Loading...';
+            articleContent.innerHTML = '<div class="loading">Loading article...</div>';
+            modal.style.display = 'block';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/articles/${articleId}`);
+                const data = await response.json();
+
+                if (!data.success) {
+                    throw new Error(data.error || 'Failed to load article');
+                }
+
+                const article = data.article;
+                modalTitle.textContent = escapeHtml(article.title);
+                
+                // Convert markdown to HTML (simple conversion)
+                let htmlContent = markdownToHtml(article.content);
+                
+                // Check if screenshots are already embedded in the article content
+                const hasEmbeddedScreenshots = htmlContent.includes('storage.googleapis.com') || 
+                                               htmlContent.includes('browser-screenshots');
+                
+                // Only show screenshots separately if they're NOT already embedded in the article
+                if (!hasEmbeddedScreenshots && article.screenshots && article.screenshots.length > 0) {
+                    const screenshotsHtml = `
+                        <div class="screenshots-section">
+                            <h3>📸 Screenshots</h3>
+                            ${article.screenshots.map((screenshot, index) => `
+                                <div class="screenshot-container">
+                                    ${screenshot.label ? `<div class="screenshot-label">${escapeHtml(screenshot.label)}</div>` : ''}
+                                    <img 
+                                        src="${escapeHtml(screenshot.url)}" 
+                                        alt="${escapeHtml(screenshot.altText || screenshot.label || 'Screenshot')}"
+                                        onerror="this.onerror=null; this.parentElement.innerHTML='<div style=\\'padding:20px;text-align:center;color:#999\\'>Failed to load image</div>';"
+                                    />
+                                    ${screenshot.altText ? `<div class="screenshot-alt-text">${escapeHtml(screenshot.altText)}</div>` : ''}
+                                    ${screenshot.context ? `<div class="screenshot-alt-text" style="margin-top:5px;color:#888;">${escapeHtml(screenshot.context)}</div>` : ''}
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                    // Insert screenshots at the beginning only if not embedded
+                    htmlContent = screenshotsHtml + htmlContent;
+                }
+                
+                articleContent.innerHTML = htmlContent;
+
+            } catch (error) {
+                articleContent.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+                console.error('Error loading article:', error);
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('articleModal').style.display = 'none';
+        }
+
+        // Close modal when clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('articleModal');
+            if (event.target === modal) {
+                closeModal();
+            }
+        }
+
+        // Simple markdown to HTML converter
+        function markdownToHtml(markdown) {
+            if (!markdown) return '';
+
+            let html = markdown;
+
+            // Headers
+            html = html.replace(/^### (.*$)/gim, '<h3>$1</h3>');
+            html = html.replace(/^## (.*$)/gim, '<h2>$1</h2>');
+            html = html.replace(/^# (.*$)/gim, '<h1>$1</h1>');
+
+            // Bold
+            html = html.replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>');
+
+            // Italic
+            html = html.replace(/\*(.*?)\*/gim, '<em>$1</em>');
+
+            // Code blocks
+            html = html.replace(/```([\s\S]*?)```/gim, '<pre><code>$1</code></pre>');
+
+            // Inline code
+            html = html.replace(/`([^`]+)`/gim, '<code>$1</code>');
+
+            // Images - MUST be processed BEFORE links to avoid conflicts
+            // Match markdown image syntax: ![alt text](url)
+            // Use a more specific pattern to ensure we catch images
+            html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/gim, function(match, alt, url) {
+                // Clean up the URL (remove any trailing characters that might be part of markdown)
+                url = url.trim();
+                alt = alt || 'Screenshot';
+                return '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(alt) + '" class="article-screenshot" style="max-width: 100%; height: auto; border-radius: 8px; margin: 20px 0; box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: block;" onerror="this.style.display=\'none\'; this.outerHTML=\'<div style=\\\'padding:20px;text-align:center;color:#999;background:#f5f5f5;border-radius:8px;margin:20px 0\\\'>Image failed to load: ' + escapeHtml(url.substring(0, 50)) + '...</div>\';" />';
+            });
+
+            // Links - process AFTER images to avoid converting image syntax to links
+            // Only match links that are NOT images (don't start with !)
+            html = html.replace(/(?!!)\[([^\]]+)\]\(([^)]+)\)/gim, '<a href="$2" target="_blank">$1</a>');
+
+            // Lists
+            html = html.replace(/^\* (.*$)/gim, '<li>$1</li>');
+            html = html.replace(/^- (.*$)/gim, '<li>$1</li>');
+            html = html.replace(/^(\d+)\. (.*$)/gim, '<li>$2</li>');
+
+            // Wrap consecutive list items in ul/ol
+            html = html.replace(/(<li>.*<\/li>\n?)+/gim, (match) => {
+                return '<ul>' + match + '</ul>';
+            });
+
+            // Paragraphs
+            html = html.split('\n\n').map(para => {
+                if (!para.trim()) return '';
+                if (para.startsWith('<')) return para; // Already formatted
+                return '<p>' + para + '</p>';
+            }).join('');
+
+            // Line breaks
+            html = html.replace(/\n/gim, '<br>');
+
+            return html;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return 'Unknown';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('en-US', {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+    </script>
+</body>
+</html>

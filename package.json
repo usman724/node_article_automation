@@ -1,0 +1,31 @@
+{
+  "name": "wonder-backend",
+  "version": "1.0.0",
+  "description": "Backend API for generating articles from integrations",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js"
+  },
+  "keywords": [
+    "article",
+    "generation",
+    "firebase",
+    "integrations"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.20.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.3",
+    "express": "^4.18.2",
+    "firebase-admin": "^12.2.0",
+    "openai": "^4.20.1",
+    "playwright": "^1.58.0",
+    "steel-sdk": "^0.16.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  }
+}
