@@ -199,7 +199,282 @@ async function fetchIntegrationData(integrations, documentIds) {
 }
 
 /**
- * Perform research on the fetched data
+ * Perform research on the fetched data (streaming version)
+ */
+async function performResearchStreaming(integrationData, userMessage, articleType, sendEvent) {
+  console.log('🔍 Starting research phase (streaming)...');
+  
+  const researchFindings = {
+    integrationData: integrationData,
+    codebaseAnalysis: null,
+    jiraAnalysis: null,
+    slackAnalysis: null,
+    linearAnalysis: null,
+    webSearch: null,
+    confidence: 'MEDIUM',
+    gaps: [],
+    findings: ''
+  };
+
+  // Analyze by source type
+  const githubData = integrationData.filter(d => d.source === 'github');
+  const jiraData = integrationData.filter(d => d.source === 'jira');
+  const slackData = integrationData.filter(d => d.source === 'slack');
+  const linearData = integrationData.filter(d => d.source === 'linear');
+
+  // Codebase analysis (from GitHub) - return immediately when done
+  if (githubData.length > 0) {
+    sendEvent('research', 'progress', { 
+      subStep: 'github', 
+      message: 'Analyzing GitHub codebase...',
+      progressStatus: 'in_progress'
+    });
+    
+    console.log('💻 Analyzing codebase from GitHub data...');
+    
+    const codebaseJobs = githubData.filter(d => d.type === 'codebase_job');
+    const regularGitHub = githubData.filter(d => d.type !== 'codebase_job');
+    
+    let codebaseText = '';
+    let totalChunks = 0;
+    let totalFiles = 0;
+    
+    if (codebaseJobs.length > 0) {
+      for (const job of codebaseJobs) {
+        const repoInfo = job.jobData?.repoInfo;
+        const repoName = repoInfo ? `${repoInfo.owner}/${repoInfo.repo}` : job.orgId;
+        
+        codebaseText += `Repository: ${repoName}\n`;
+        codebaseText += `Branch: ${repoInfo?.branch || 'main'}\n`;
+        codebaseText += `Total Files in Job: ${job.jobData?.totalFiles || 0}\n`;
+        
+        if (job.codeChunks && job.codeChunks.length > 0) {
+          totalChunks += job.codeChunks.length;
+          codebaseText += `Code Chunks Found: ${job.codeChunks.length}\n`;
+          job.codeChunks.slice(0, 5).forEach((chunk, idx) => {
+            codebaseText += `  ${idx + 1}. ${chunk.path}:${chunk.name} (${chunk.type})\n`;
+            if (chunk.signature) {
+              codebaseText += `     Signature: ${chunk.signature.substring(0, 100)}\n`;
+            }
+          });
+        }
+        
+        if (job.codeFiles && job.codeFiles.length > 0) {
+          totalFiles += job.codeFiles.length;
+          codebaseText += `Code Files Found: ${job.codeFiles.length}\n`;
+        }
+        
+        codebaseText += '\n';
+      }
+    }
+    
+    regularGitHub.forEach(d => {
+      if (d.repo && d.owner) {
+        codebaseText += `Repository: ${d.owner}/${d.repo}\nDescription: ${d.description || ''}\nIndexed Files: ${d.indexedFiles || 0}\nIndexed Chunks: ${d.indexedChunks || 0}\n\n`;
+        totalFiles += d.indexedFiles || 0;
+        totalChunks += d.indexedChunks || 0;
+      }
+    });
+    
+    researchFindings.codebaseAnalysis = {
+      repos: githubData.length,
+      totalIndexedFiles: totalFiles,
+      totalIndexedChunks: totalChunks,
+      summary: codebaseText,
+      hasCodeContent: codebaseJobs.length > 0 && (codebaseJobs[0].codeChunks?.length > 0 || codebaseJobs[0].codeFiles?.length > 0)
+    };
+    
+    // Return GitHub analysis immediately
+    sendEvent('research', 'progress', {
+      subStep: 'github',
+      message: 'GitHub analysis complete',
+      progressStatus: 'complete',
+      data: {
+        repos: githubData.length,
+        files: totalFiles,
+        chunks: totalChunks
+      }
+    });
+  }
+
+  // Jira analysis - return immediately when done
+  if (jiraData.length > 0) {
+    sendEvent('research', 'progress', {
+      subStep: 'jira',
+      message: 'Analyzing Jira issues...',
+      progressStatus: 'in_progress'
+    });
+    
+    console.log('🎫 Analyzing Jira issues...');
+    const issues = jiraData.map(d => ({
+      key: d.key || d.id,
+      summary: d.summary || '',
+      description: d.description || '',
+      status: d.status || '',
+      priority: d.priority || ''
+    }));
+
+    researchFindings.jiraAnalysis = {
+      totalIssues: issues.length,
+      issues: issues.slice(0, 20),
+      summary: issues.map(i => `${i.key}: ${i.summary} (${i.status})`).join('\n')
+    };
+    
+    sendEvent('research', 'progress', {
+      subStep: 'jira',
+      message: 'Jira analysis complete',
+      progressStatus: 'complete',
+      data: { totalIssues: issues.length }
+    });
+  }
+
+  // Slack analysis
+  if (slackData.length > 0) {
+    sendEvent('research', 'progress', {
+      subStep: 'slack',
+      message: 'Analyzing Slack messages...',
+      progressStatus: 'in_progress'
+    });
+    
+    console.log('💬 Analyzing Slack messages...');
+    const messages = slackData.map(d => ({
+      text: d.text || '',
+      userId: d.userId || '',
+      timestamp: d.timestamp || ''
+    }));
+
+    researchFindings.slackAnalysis = {
+      totalMessages: messages.length,
+      messages: messages.slice(0, 50),
+      summary: messages.map(m => m.text).join('\n').substring(0, 2000)
+    };
+    
+    sendEvent('research', 'progress', {
+      subStep: 'slack',
+      message: 'Slack analysis complete',
+      progressStatus: 'complete',
+      data: { totalMessages: messages.length }
+    });
+  }
+
+  // Linear analysis
+  if (linearData.length > 0) {
+    sendEvent('research', 'progress', {
+      subStep: 'linear',
+      message: 'Analyzing Linear issues...',
+      progressStatus: 'in_progress'
+    });
+    
+    console.log('📋 Analyzing Linear issues...');
+    const issues = linearData.map(d => ({
+      identifier: d.identifier || d.id,
+      title: d.title || '',
+      description: d.description || '',
+      state: d.state || ''
+    }));
+
+    researchFindings.linearAnalysis = {
+      totalIssues: issues.length,
+      issues: issues.slice(0, 20),
+      summary: issues.map(i => `${i.identifier}: ${i.title} (${i.state})`).join('\n')
+    };
+    
+    sendEvent('research', 'progress', {
+      subStep: 'linear',
+      message: 'Linear analysis complete',
+      progressStatus: 'complete',
+      data: { totalIssues: issues.length }
+    });
+  }
+
+  // Synthesize findings using AI
+  sendEvent('research', 'progress', {
+    subStep: 'synthesis',
+    message: 'Synthesizing research findings...',
+    progressStatus: 'in_progress'
+  });
+  
+  console.log('🧠 Synthesizing research findings...');
+  
+  let codebaseDetails = 'No codebase data';
+  if (researchFindings.codebaseAnalysis) {
+    codebaseDetails = `Found ${researchFindings.codebaseAnalysis.repos} repositories with ${researchFindings.codebaseAnalysis.totalIndexedFiles} files and ${researchFindings.codebaseAnalysis.totalIndexedChunks} chunks indexed.\n\n${researchFindings.codebaseAnalysis.summary}`;
+    
+    const githubData = integrationData.filter(d => d.source === 'github' && d.type === 'codebase_job');
+    if (githubData.length > 0 && githubData[0].codeChunks) {
+      codebaseDetails += '\n\nCode Chunks Details:\n';
+      githubData[0].codeChunks.slice(0, 10).forEach((chunk, idx) => {
+        codebaseDetails += `\n${idx + 1}. File: ${chunk.path}\n`;
+        codebaseDetails += `   Function/Class: ${chunk.name} (${chunk.type})\n`;
+        if (chunk.signature) {
+          codebaseDetails += `   Signature: ${chunk.signature}\n`;
+        }
+        if (chunk.code) {
+          codebaseDetails += `   Code: ${chunk.code.substring(0, 200)}...\n`;
+        }
+      });
+    }
+  }
+
+  const synthesisPrompt = `Based on the following integration data, create a comprehensive research summary for generating a ${articleType} article.
+
+User Request: ${userMessage || 'Generate article from integration data'}
+
+Integration Data:
+Codebase: ${codebaseDetails}
+
+${researchFindings.jiraAnalysis ? `Jira: Found ${researchFindings.jiraAnalysis.totalIssues} issues\n${researchFindings.jiraAnalysis.summary.substring(0, 1000)}` : 'Jira: No Jira data'}
+
+${researchFindings.slackAnalysis ? `Slack: Found ${researchFindings.slackAnalysis.totalMessages} messages\n${researchFindings.slackAnalysis.summary.substring(0, 500)}` : 'Slack: No Slack data'}
+
+${researchFindings.linearAnalysis ? `Linear: Found ${researchFindings.linearAnalysis.totalIssues} issues\n${researchFindings.linearAnalysis.summary.substring(0, 1000)}` : 'Linear: No Linear data'}
+
+Provide a structured research summary with:
+1. Key findings from each integration (especially codebase structure and functionality)
+2. Common themes and patterns
+3. Important technical details to include in the article
+4. Code examples and implementation details when relevant
+5. Any gaps in information`;
+
+  try {
+    const synthesisResponse = await openai.chat.completions.create({
+      model: 'gpt-4o-mini',
+      messages: [
+        { role: 'system', content: 'You are an expert research synthesizer. Create clear, structured research summaries.' },
+        { role: 'user', content: synthesisPrompt }
+      ],
+      max_tokens: 2000
+    });
+
+    researchFindings.findings = synthesisResponse.choices[0].message.content || '';
+    
+    // Assess confidence
+    if (integrationData.length > 10) {
+      researchFindings.confidence = 'HIGH';
+    } else if (integrationData.length > 3) {
+      researchFindings.confidence = 'MEDIUM';
+    } else {
+      researchFindings.confidence = 'LOW';
+      researchFindings.gaps.push('Limited data from integrations');
+    }
+    
+    sendEvent('research', 'progress', {
+      subStep: 'synthesis',
+      message: 'Research synthesis complete',
+      progressStatus: 'complete',
+      data: { confidence: researchFindings.confidence }
+    });
+  } catch (error) {
+    console.error('Error synthesizing findings:', error);
+    researchFindings.findings = 'Research completed but synthesis failed. Using raw data.';
+  }
+
+  console.log('✅ Research phase complete');
+  return researchFindings;
+}
+
+/**
+ * Perform research on the fetched data (non-streaming, kept for compatibility)
  */
 async function performResearch(integrationData, userMessage, articleType) {
   console.log('🔍 Starting research phase...');
@@ -413,7 +688,51 @@ Provide a structured research summary with:
 }
 
 /**
- * Generate screenshots based on research findings
+ * Generate screenshots based on research findings (streaming version)
+ */
+async function generateScreenshotsFromResearchStreaming(researchData, userMessage, articleTitle, websiteUrl, sendEvent) {
+  console.log('📸 Generating screenshots based on research findings (streaming)...');
+  
+  if (!websiteUrl) {
+    console.log('📸 No website URL provided for screenshots');
+    return [];
+  }
+
+  // Analyze research to determine what screenshots are needed
+  sendEvent('screenshots', 'progress', { step: 'planning', message: 'Planning screenshots from research...' });
+  const screenshotPlan = await planScreenshotsFromResearch(researchData, userMessage, websiteUrl);
+  
+  if (screenshotPlan.length === 0) {
+    console.log('📸 No screenshots planned from research');
+    return [];
+  }
+
+      sendEvent('screenshots', 'progress', {
+        subStep: 'planning',
+        message: `Planned ${screenshotPlan.length} screenshots`,
+        progressStatus: 'complete',
+        data: { count: screenshotPlan.length, steps: screenshotPlan.map(p => p.description) }
+      });
+
+  // Generate screenshots using Steel Browser (with progress updates)
+  sendEvent('screenshots', 'progress', { step: 'capturing', message: 'Capturing screenshots...' });
+  const screenshots = await generateScreenshots(screenshotPlan, articleTitle, websiteUrl);
+  
+  // Send progress for each screenshot captured
+  screenshots.forEach((screenshot, index) => {
+      sendEvent('screenshots', 'progress', {
+        subStep: 'capturing',
+        message: `Screenshot ${index + 1}/${screenshots.length} captured`,
+        progressStatus: 'in_progress',
+        data: { current: index + 1, total: screenshots.length, url: screenshot.url }
+      });
+  });
+
+  return screenshots;
+}
+
+/**
+ * Generate screenshots based on research findings (non-streaming, kept for compatibility)
  */
 async function generateScreenshotsFromResearch(researchData, userMessage, articleTitle, websiteUrl) {
   console.log('📸 Generating screenshots based on research findings...');
@@ -842,7 +1161,131 @@ async function saveArticleToFirebase(article, metadata) {
 }
 
 /**
- * Main function to generate article from integrations
+ * Main function to generate article from integrations (streaming version)
+ */
+async function generateArticleFromIntegrationsStreaming(params, sendEvent) {
+  const {
+    integrations = 'all',
+    documentIds = null,
+    generateScreenshot = false,
+    articleType = 'helpdesk',
+    userMessage = null,
+    prompt = null,
+    websiteUrl = null
+  } = params;
+
+  console.log('🚀 Starting streaming article generation...');
+  console.log('Parameters:', { integrations, documentIds, generateScreenshot, articleType, userMessage, prompt });
+
+  try {
+    // Step 1: Fetch integration data
+    sendEvent('fetch_data', 'starting', { message: 'Fetching integration data...' });
+    const integrationData = await fetchIntegrationData(integrations, documentIds);
+    
+    if (integrationData.length === 0) {
+      throw new Error('No data found for the specified integrations and document IDs');
+    }
+
+    // Return fetched data immediately
+    sendEvent('fetch_data', 'complete', {
+      data: {
+        count: integrationData.length,
+        sources: integrationData.map(d => d.source),
+        summary: `Fetched ${integrationData.length} data source(s)`
+      }
+    });
+
+    // Step 2: Perform research (streaming)
+    const researchPrompt = prompt || userMessage;
+    sendEvent('research', 'starting', { message: 'Starting research phase...' });
+    const researchData = await performResearchStreaming(integrationData, researchPrompt, articleType, sendEvent);
+
+    // Return research data
+    sendEvent('research', 'complete', {
+      data: {
+        confidence: researchData.confidence,
+        findings: researchData.findings.substring(0, 500) + '...',
+        gaps: researchData.gaps,
+        summary: `Research complete with ${researchData.confidence} confidence`
+      }
+    });
+
+    // Determine article title
+    const articleTitle = prompt || userMessage || 'Generated Article';
+
+    // Step 3: Generate screenshots (if requested)
+    let screenshots = [];
+    if (generateScreenshot) {
+      let screenshotUrl = websiteUrl;
+      if (!screenshotUrl) {
+        const urlMatch = (prompt || userMessage || '').match(/https?:\/\/[^\s]+/);
+        screenshotUrl = urlMatch ? urlMatch[0] : null;
+      }
+      
+      sendEvent('screenshots', 'starting', { message: 'Planning screenshots...' });
+      screenshots = await generateScreenshotsFromResearchStreaming(researchData, researchPrompt, articleTitle, screenshotUrl, sendEvent);
+      
+      sendEvent('screenshots', 'complete', {
+        data: {
+          count: screenshots.length,
+          screenshots: screenshots.map(s => ({ url: s.url, label: s.label, step: s.step }))
+        }
+      });
+    }
+
+    // Step 4: Generate article
+    const articlePrompt = prompt || userMessage;
+    sendEvent('article', 'starting', { message: 'Generating article...' });
+    const article = await generateArticleWithScreenshots(researchData, articlePrompt, articleType, screenshots);
+    
+    sendEvent('article', 'complete', {
+      data: {
+        length: article.length,
+        preview: article.substring(0, 200) + '...'
+      }
+    });
+
+    // Step 5: Save to Firebase
+    sendEvent('save', 'starting', { message: 'Saving article...' });
+    const articleId = await saveArticleToFirebase(article, {
+      title: articleTitle,
+      articleType,
+      integrations: Array.isArray(integrations) ? integrations : [integrations],
+      documentIds: documentIds || [],
+      prompt: prompt || null,
+      researchData: {
+        confidence: researchData.confidence,
+        gaps: researchData.gaps,
+        findings: researchData.findings.substring(0, 1000)
+      },
+      screenshots
+    });
+
+    sendEvent('save', 'complete', { articleId });
+
+    // Return final result
+    return {
+      success: true,
+      articleId,
+      article,
+      metadata: {
+        title: articleTitle,
+        articleType,
+        integrations: Array.isArray(integrations) ? integrations : [integrations],
+        documentIds: documentIds || [],
+        prompt: prompt || null,
+        researchConfidence: researchData.confidence,
+        screenshotsGenerated: screenshots.length > 0
+      }
+    };
+  } catch (error) {
+    console.error('Error generating article:', error);
+    throw error;
+  }
+}
+
+/**
+ * Main function to generate article from integrations (non-streaming, kept for compatibility)
  */
 async function generateArticleFromIntegrations(params) {
   const {
@@ -851,8 +1294,8 @@ async function generateArticleFromIntegrations(params) {
     generateScreenshot = false,
     articleType = 'helpdesk',
     userMessage = null,
-    prompt = null,  // New parameter for article generation prompt
-    websiteUrl = null  // Optional website URL for screenshots
+    prompt = null,
+    websiteUrl = null
   } = params;
 
   console.log('🚀 Starting article generation from integrations...');
@@ -867,28 +1310,24 @@ async function generateArticleFromIntegrations(params) {
     }
 
     // Step 2: Perform research
-    // Use prompt if provided, otherwise use userMessage
     const researchPrompt = prompt || userMessage;
     const researchData = await performResearch(integrationData, researchPrompt, articleType);
 
-    // Determine article title (used for screenshots and saving)
+    // Determine article title
     const articleTitle = prompt || userMessage || 'Generated Article';
 
     // Step 3: Generate screenshots FIRST (based on research findings)
     let screenshots = [];
     if (generateScreenshot) {
-      // Use provided websiteUrl or extract from prompt/userMessage
       let screenshotUrl = websiteUrl;
       if (!screenshotUrl) {
         const urlMatch = (prompt || userMessage || '').match(/https?:\/\/[^\s]+/);
         screenshotUrl = urlMatch ? urlMatch[0] : null;
       }
-      // Generate screenshots based on research findings
       screenshots = await generateScreenshotsFromResearch(researchData, researchPrompt, articleTitle, screenshotUrl);
     }
 
     // Step 4: Generate article (using research + screenshots)
-    // Use prompt if provided, otherwise use userMessage
     const articlePrompt = prompt || userMessage;
     const article = await generateArticleWithScreenshots(researchData, articlePrompt, articleType, screenshots);
 
@@ -898,11 +1337,11 @@ async function generateArticleFromIntegrations(params) {
       articleType,
       integrations: Array.isArray(integrations) ? integrations : [integrations],
       documentIds: documentIds || [],
-      prompt: prompt || null,  // Store the prompt used
+      prompt: prompt || null,
       researchData: {
         confidence: researchData.confidence,
         gaps: researchData.gaps,
-        findings: researchData.findings.substring(0, 1000) // Store summary
+        findings: researchData.findings.substring(0, 1000)
       },
       screenshots
     });
@@ -934,7 +1373,7 @@ async function generateArticleFromIntegrations(params) {
 
 /**
  * POST /generate-article
- * Generate article from integrations
+ * Generate article from integrations (streaming response with SSE)
  * 
  * Request Body:
  * {
@@ -943,8 +1382,16 @@ async function generateArticleFromIntegrations(params) {
  *   "generateScreenshot": false,
  *   "articleType": "helpdesk" | "blog",
  *   "userMessage": "optional user message",
- *   "prompt": "specific prompt for what article to generate (e.g., 'Write a guide on authentication setup', 'Create documentation for API endpoints')"
+ *   "prompt": "specific prompt for what article to generate"
  * }
+ * 
+ * Response: Server-Sent Events (SSE) stream
+ * Each step sends an event when complete:
+ * - data: {"step": "fetch_data", "status": "complete", "data": {...}}
+ * - data: {"step": "research", "status": "complete", "data": {...}}
+ * - data: {"step": "screenshots", "status": "complete", "data": {...}}
+ * - data: {"step": "article", "status": "complete", "data": {...}}
+ * - data: {"step": "final", "status": "complete", "result": {...}}
  */
 app.post('/generate-article', async (req, res) => {
   try {
@@ -958,12 +1405,33 @@ app.post('/generate-article', async (req, res) => {
       });
     }
     
-    const result = await generateArticleFromIntegrations(req.body);
+    // Set up SSE headers
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no'); // Disable buffering for nginx
     
-    if (result.success) {
-      res.json(result);
-    } else {
-      res.status(500).json(result);
+    // Helper function to send SSE event
+    const sendEvent = (step, status, data = {}) => {
+      const event = JSON.stringify({ step, status, ...data });
+      res.write(`data: ${event}\n\n`);
+    };
+    
+    // Start streaming generation
+    try {
+      const result = await generateArticleFromIntegrationsStreaming(req.body, sendEvent);
+      
+      // Send final completion event with full result
+      sendEvent('final', 'complete', {
+        success: true,
+        articleId: result.articleId,
+        article: result.article,
+        metadata: result.metadata
+      });
+    } catch (error) {
+      sendEvent('error', 'error', { error: error.message });
+    } finally {
+      res.end();
     }
   } catch (error) {
     console.error('API Error:', error);

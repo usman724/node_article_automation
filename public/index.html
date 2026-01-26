@@ -417,6 +417,245 @@
             font-size: 1.3em;
         }
 
+        .generate-section {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        .generate-section h3 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        .form-group input[type="text"],
+        .form-group input[type="url"],
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input[type="text"]:focus,
+        .form-group input[type="url"]:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .form-group input[type="checkbox"] {
+            margin-right: 8px;
+            width: auto;
+        }
+
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1em;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .integration-checkboxes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            padding: 10px 15px;
+            background: #f5f5f5;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            user-select: none;
+        }
+
+        .checkbox-label:hover {
+            background: #eeeeee;
+            border-color: #667eea;
+        }
+
+        .checkbox-label input[type="checkbox"]:checked + span {
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .checkbox-label input[type="checkbox"]:checked ~ span,
+        .checkbox-label:has(input[type="checkbox"]:checked) {
+            background: #e8eaf6;
+            border-color: #667eea;
+        }
+
+        .btn-generate {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 8px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+        }
+
+        .btn-generate:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-generate:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .progress-section {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+
+        .progress-section h3 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .progress-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .progress-step {
+            display: flex;
+            align-items: flex-start;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+
+        .progress-step.waiting {
+            background: #f9f9f9;
+            border-color: #e0e0e0;
+        }
+
+        .progress-step.in-progress {
+            background: #fff4e6;
+            border-color: #ffa726;
+        }
+
+        .progress-step.complete {
+            background: #e8f5e9;
+            border-color: #66bb6a;
+        }
+
+        .progress-step.error {
+            background: #ffebee;
+            border-color: #ef5350;
+        }
+
+        .step-icon {
+            font-size: 2em;
+            margin-right: 15px;
+            opacity: 0.5;
+        }
+
+        .progress-step.complete .step-icon {
+            opacity: 1;
+        }
+
+        .step-content {
+            flex: 1;
+        }
+
+        .step-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+            font-size: 1.1em;
+        }
+
+        .step-status {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .step-substeps {
+            margin-top: 10px;
+            padding-left: 20px;
+            font-size: 0.85em;
+            color: #666;
+        }
+
+        .substep-item {
+            margin: 5px 0;
+            padding: 5px 10px;
+            background: rgba(255,255,255,0.5);
+            border-radius: 4px;
+        }
+
+        .progress-log {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+        }
+
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+            border-left: 3px solid #667eea;
+            padding-left: 10px;
+        }
+
+        .log-entry.success {
+            border-left-color: #66bb6a;
+        }
+
+        .log-entry.error {
+            border-left-color: #ef5350;
+        }
+
         .empty-state {
             text-align: center;
             padding: 60px 20px;
@@ -447,6 +686,114 @@
             <div class="articles-header">
                 <h2>Articles</h2>
                 <button class="refresh-btn" onclick="loadArticles()">🔄 Refresh</button>
+            </div>
+
+            <!-- Generate Article Form -->
+            <div class="generate-section">
+                <h3>Generate New Article</h3>
+                <form id="generateForm" onsubmit="generateArticle(event)">
+                    <div class="form-group">
+                        <label>Prompt:</label>
+                        <input type="text" id="promptInput" placeholder="e.g., How to register company" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Select Integrations (multiple):</label>
+                        <div class="integration-checkboxes">
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="integration" value="github" checked>
+                                <span>GitHub</span>
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="integration" value="jira">
+                                <span>Jira</span>
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="integration" value="slack">
+                                <span>Slack</span>
+                            </label>
+                            <label class="checkbox-label">
+                                <input type="checkbox" name="integration" value="linear">
+                                <span>Linear</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Document IDs (one per line, format: integration_documentId):</label>
+                        <textarea id="documentIdsInput" rows="4" placeholder="github_muhammadmueenarif_topstartnow_1769347876377&#10;jira_PROJ-123&#10;slack_channel_123"></textarea>
+                        <small style="color: #666; font-size: 0.85em; margin-top: 5px; display: block;">
+                            Enter one document ID per line. Format: integration_documentId (e.g., github_xxx, jira_xxx)
+                        </small>
+                    </div>
+                    <div class="form-group">
+                        <label>Article Type:</label>
+                        <select id="articleTypeInput">
+                            <option value="helpdesk">Helpdesk</option>
+                            <option value="blog">Blog</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>
+                            <input type="checkbox" id="generateScreenshotInput"> Generate Screenshots
+                        </label>
+                    </div>
+                    <div class="form-group" id="websiteUrlGroup" style="display: none;">
+                        <label>Website URL:</label>
+                        <input type="url" id="websiteUrlInput" placeholder="https://www.example.com">
+                    </div>
+                    <button type="submit" class="btn btn-generate">🚀 Generate Article</button>
+                </form>
+            </div>
+
+            <!-- Progress Section -->
+            <div id="progressSection" class="progress-section" style="display: none;">
+                <h3>Generation Progress</h3>
+                <div class="progress-steps">
+                    <div class="progress-step" id="step-fetch_data">
+                        <div class="step-icon">📥</div>
+                        <div class="step-content">
+                            <div class="step-name">Fetch Data</div>
+                            <div class="step-status">Waiting...</div>
+                        </div>
+                    </div>
+                    <div class="progress-step" id="step-research">
+                        <div class="step-icon">🔍</div>
+                        <div class="step-content">
+                            <div class="step-name">Research</div>
+                            <div class="step-status">Waiting...</div>
+                            <div class="step-substeps" id="research-substeps"></div>
+                        </div>
+                    </div>
+                    <div class="progress-step" id="step-screenshots">
+                        <div class="step-icon">📸</div>
+                        <div class="step-content">
+                            <div class="step-name">Screenshots</div>
+                            <div class="step-status">Waiting...</div>
+                            <div class="step-substeps" id="screenshots-substeps"></div>
+                        </div>
+                    </div>
+                    <div class="progress-step" id="step-article">
+                        <div class="step-icon">📝</div>
+                        <div class="step-content">
+                            <div class="step-name">Generate Article</div>
+                            <div class="step-status">Waiting...</div>
+                        </div>
+                    </div>
+                    <div class="progress-step" id="step-save">
+                        <div class="step-icon">💾</div>
+                        <div class="step-content">
+                            <div class="step-name">Save</div>
+                            <div class="step-status">Waiting...</div>
+                        </div>
+                    </div>
+                    <div class="progress-step" id="step-final">
+                        <div class="step-icon">✅</div>
+                        <div class="step-content">
+                            <div class="step-name">Complete</div>
+                            <div class="step-status">Waiting...</div>
+                        </div>
+                    </div>
+                </div>
+                <div id="progressLog" class="progress-log"></div>
             </div>
 
             <div id="loading" class="loading">Loading articles...</div>
@@ -687,6 +1034,240 @@
                 hour: '2-digit',
                 minute: '2-digit'
             });
+        }
+
+        // Toggle website URL input based on screenshot checkbox
+        document.getElementById('generateScreenshotInput').addEventListener('change', function(e) {
+            document.getElementById('websiteUrlGroup').style.display = e.target.checked ? 'block' : 'none';
+        });
+
+        // Generate article with SSE streaming
+        async function generateArticle(event) {
+            event.preventDefault();
+            
+            const prompt = document.getElementById('promptInput').value;
+            
+            // Get selected integrations (multiple checkboxes)
+            const integrationCheckboxes = document.querySelectorAll('input[name="integration"]:checked');
+            const integrations = Array.from(integrationCheckboxes).map(cb => cb.value);
+            
+            // Get document IDs (multiple lines)
+            const documentIdsText = document.getElementById('documentIdsInput').value.trim();
+            const documentIds = documentIdsText 
+                ? documentIdsText.split('\n').map(id => id.trim()).filter(id => id.length > 0)
+                : null;
+            
+            const articleType = document.getElementById('articleTypeInput').value;
+            const generateScreenshot = document.getElementById('generateScreenshotInput').checked;
+            const websiteUrl = document.getElementById('websiteUrlInput').value;
+
+            // Validate at least one integration is selected
+            if (integrations.length === 0) {
+                alert('Please select at least one integration');
+                return;
+            }
+
+            // Show progress section
+            document.getElementById('progressSection').style.display = 'block';
+            document.getElementById('generateForm').querySelector('button[type="submit"]').disabled = true;
+            
+            // Reset all steps
+            resetProgressSteps();
+            
+            // Build request body
+            const requestBody = {
+                prompt: prompt,
+                integrations: integrations.length === 1 ? integrations[0] : integrations, // Single string or array
+                articleType: articleType,
+                generateScreenshot: generateScreenshot
+            };
+            
+            if (documentIds && documentIds.length > 0) {
+                requestBody.documentIds = documentIds;
+            }
+            
+            if (generateScreenshot && websiteUrl) {
+                requestBody.websiteUrl = websiteUrl;
+            }
+
+            // Use fetch with streaming
+            try {
+                const response = await fetch(`${API_BASE_URL}/generate-article`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(requestBody)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop() || '';
+
+                    for (const line of lines) {
+                        if (line.startsWith('data: ')) {
+                            try {
+                                const data = JSON.parse(line.substring(6));
+                                handleSSEEvent(data);
+                            } catch (e) {
+                                console.error('Error parsing SSE event:', e);
+                            }
+                        }
+                    }
+                }
+
+                // Handle remaining buffer
+                if (buffer.startsWith('data: ')) {
+                    try {
+                        const data = JSON.parse(buffer.substring(6));
+                        handleSSEEvent(data);
+                    } catch (e) {
+                        console.error('Error parsing SSE event:', e);
+                    }
+                }
+
+            } catch (error) {
+                console.error('Error generating article:', error);
+                updateStepStatus('error', 'error', { error: error.message });
+                addLogEntry(`Error: ${error.message}`, 'error');
+            } finally {
+                document.getElementById('generateForm').querySelector('button[type="submit"]').disabled = false;
+            }
+        }
+
+        function resetProgressSteps() {
+            const steps = ['fetch_data', 'research', 'screenshots', 'article', 'save', 'final'];
+            steps.forEach(step => {
+                const stepEl = document.getElementById(`step-${step}`);
+                stepEl.className = 'progress-step waiting';
+                stepEl.querySelector('.step-status').textContent = 'Waiting...';
+            });
+            document.getElementById('research-substeps').innerHTML = '';
+            document.getElementById('screenshots-substeps').innerHTML = '';
+            document.getElementById('progressLog').innerHTML = '';
+        }
+
+        function handleSSEEvent(data) {
+            const step = data.step;
+            const status = data.status;
+            
+            addLogEntry(`${step}: ${status}`, status === 'error' ? 'error' : 'success');
+            
+            if (step === 'final' && data.success) {
+                updateStepStatus('final', 'complete', data);
+                addLogEntry(`✅ Article generated successfully! ID: ${data.articleId}`, 'success');
+                // Reload articles list
+                setTimeout(() => {
+                    loadArticles();
+                    // Scroll to articles
+                    document.getElementById('articles-list').scrollIntoView({ behavior: 'smooth' });
+                }, 1000);
+            } else if (step === 'error') {
+                updateStepStatus('error', 'error', data);
+            } else {
+                updateStepStatus(step, status, data);
+            }
+        }
+
+        function updateStepStatus(step, status, data = {}) {
+            const stepEl = document.getElementById(`step-${step}`);
+            if (!stepEl) return;
+
+            // Remove all status classes
+            stepEl.className = 'progress-step';
+            
+            // Add appropriate status class
+            if (status === 'starting' || status === 'in_progress') {
+                stepEl.classList.add('in-progress');
+                stepEl.querySelector('.step-status').textContent = data.message || 'In progress...';
+            } else if (status === 'complete') {
+                stepEl.classList.add('complete');
+                stepEl.querySelector('.step-status').textContent = data.message || 'Complete!';
+                
+                if (step === 'final' && data.articleId) {
+                    stepEl.querySelector('.step-status').textContent = `Complete! Article ID: ${data.articleId}`;
+                }
+            } else if (status === 'error') {
+                stepEl.classList.add('error');
+                stepEl.querySelector('.step-status').textContent = data.error || 'Error occurred';
+            } else {
+                stepEl.classList.add('waiting');
+                stepEl.querySelector('.step-status').textContent = 'Waiting...';
+            }
+
+            // Handle sub-steps for research
+            if (step === 'research' && status === 'progress') {
+                const substep = data.subStep;
+                const progressStatus = data.progressStatus;
+                if (substep) {
+                    addSubstep('research-substeps', substep, progressStatus, data.message);
+                }
+            }
+
+            // Handle sub-steps for screenshots
+            if (step === 'screenshots' && status === 'progress') {
+                const substep = data.subStep;
+                const progressStatus = data.progressStatus;
+                if (substep) {
+                    addSubstep('screenshots-substeps', substep, progressStatus, data.message);
+                }
+                
+                // Show screenshot URLs if available
+                if (data.data && data.data.screenshots) {
+                    const screenshots = data.data.screenshots;
+                    screenshots.forEach((screenshot, index) => {
+                        addSubstep('screenshots-substeps', `Screenshot ${index + 1}`, 'complete', screenshot.label);
+                    });
+                }
+            }
+
+            // Show data summary if available
+            if (data.data) {
+                if (data.data.count !== undefined) {
+                    stepEl.querySelector('.step-status').textContent += ` (${data.data.count} items)`;
+                }
+                if (data.data.summary) {
+                    stepEl.querySelector('.step-status').textContent = data.data.summary;
+                }
+            }
+        }
+
+        function addSubstep(containerId, name, status, message) {
+            const container = document.getElementById(containerId);
+            const existing = Array.from(container.children).find(el => el.dataset.name === name);
+            
+            if (existing) {
+                existing.textContent = `${name}: ${status === 'complete' ? '✅' : '⏳'} ${message || status}`;
+                existing.className = `substep-item ${status}`;
+            } else {
+                const substep = document.createElement('div');
+                substep.className = `substep-item ${status}`;
+                substep.dataset.name = name;
+                substep.textContent = `${name}: ${status === 'complete' ? '✅' : '⏳'} ${message || status}`;
+                container.appendChild(substep);
+            }
+        }
+
+        function addLogEntry(message, type = 'success') {
+            const log = document.getElementById('progressLog');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
         }
     </script>
 </body>
