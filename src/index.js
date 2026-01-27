@@ -13,7 +13,14 @@ const { articleRoutes, testRoutes } = require('./routes');
 const app = express();
 
 // Middleware
-app.use(cors());
+// CORS: allow all origins and common methods/headers so the UI (any domain) can call the API without CORS errors
+app.use(cors({
+  origin: '*',
+  methods: ['GET', 'POST', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}));
+// Handle preflight explicitly (mainly for POST /generate-article)
+app.options('*', cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '../public')));
 

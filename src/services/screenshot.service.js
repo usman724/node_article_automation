@@ -378,21 +378,23 @@ async function executeBrowserAutomation(browserPromptResult) {
     result.screenshots.total = allScreenshots.length;
     console.log(`[ScreenshotService] Total screenshots captured: ${allScreenshots.length}`);
 
-    // Filter to only valid annotated screenshots
-    const annotatedScreenshots = allScreenshots.filter(s => {
-      if (!s.coordinates) return false;
+    // Filter to only valid screenshots (we USED to require coordinates, which often left only 2)
+    // Now we accept any screenshot with a real page URL and base64 data.
+    const validScreenshots = allScreenshots.filter(s => {
       const url = s.url || '';
+      const hasImage = !!s.base64;
+      if (!hasImage) return false;
       if (url === 'about:blank' || url === '' || url === 'chrome://newtab/') {
         return false;
       }
       return true;
     });
-    result.screenshots.annotated = annotatedScreenshots.length;
-    result.screenshots.filtered = allScreenshots.length - annotatedScreenshots.length;
-    console.log(`[ScreenshotService] Valid annotated screenshots: ${annotatedScreenshots.length}`);
+    result.screenshots.annotated = validScreenshots.length;
+    result.screenshots.filtered = allScreenshots.length - validScreenshots.length;
+    console.log(`[ScreenshotService] Valid screenshots after filtering: ${validScreenshots.length}`);
 
     // Build step flow with detailed info
-    result.stepFlow = annotatedScreenshots.slice(0, 10).map((screenshot, index) => ({
+    result.stepFlow = validScreenshots.slice(0, 10).map((screenshot, index) => ({
       step: index + 1,
       timestamp: screenshot.timestamp,
       timestampFormatted: new Date(screenshot.timestamp).toISOString(),
@@ -405,7 +407,7 @@ async function executeBrowserAutomation(browserPromptResult) {
       imageSizeBytes: screenshot.base64.length * 0.75, // Approximate decoded size
     }));
 
-    result.screenshots.items = annotatedScreenshots.slice(0, 10).map(s => ({
+    result.screenshots.items = validScreenshots.slice(0, 10).map(s => ({
       timestamp: s.timestamp,
       url: s.url,
       action: s.action || '',
@@ -431,17 +433,18 @@ async function executeBrowserAutomation(browserPromptResult) {
     // Try to get any screenshots captured before error
     if (browser) {
       const screenshots = browser.getAllScreenshots() || [];
-      const annotatedScreenshots = screenshots.filter(s => {
-        if (!s.coordinates) return false;
+      const validScreenshots = screenshots.filter(s => {
         const url = s.url || '';
+        const hasImage = !!s.base64;
+        if (!hasImage) return false;
         if (url === 'about:blank' || url === '' || url === 'chrome://newtab/') return false;
         return true;
       });
 
       result.screenshots.total = screenshots.length;
-      result.screenshots.annotated = annotatedScreenshots.length;
+      result.screenshots.annotated = validScreenshots.length;
 
-      result.stepFlow = annotatedScreenshots.map((screenshot, index) => ({
+      result.stepFlow = validScreenshots.map((screenshot, index) => ({
         step: index + 1,
         timestamp: screenshot.timestamp,
         url: screenshot.url,
@@ -664,16 +667,18 @@ async function generateScreenshotsFromResearch(researchData, userMessage, articl
       const dataUrl = `data:image/jpeg;base64,${base64Data}`;
       const altText = await generateAltTextFromScreenshot(dataUrl, step.url, step.description);
 
+      // Firestore does NOT allow undefined fields; normalize everything
       const screenshotData = {
-        url: publicUrl,
+        url: publicUrl || null,
         label: step.description || `Step ${step.step}`,
-        altText: altText,
+        altText: altText || null,
         context: step.actionType || '',
-        step: step.step,
-        actionDescription: step.description,
-        pageUrl: step.url,
-        coordinates: step.coordinates,
-        timestamp: step.timestamp,
+        step: step.step || i + 1,
+        actionDescription: step.description || null,
+        pageUrl: step.url || null,
+        // coordinates can be object or null, but never undefined
+        coordinates: step.coordinates || null,
+        timestamp: step.timestamp || Date.now(),
         status: 'uploaded',
         uploadedAt: new Date().toISOString(),
       };

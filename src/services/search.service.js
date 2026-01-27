@@ -207,13 +207,51 @@ async function searchCodebase(query, orgId, topK = 20) {
       return result;
     }
 
-    // Fetch code chunks for orgId
-    let chunksSnapshot;
+    // Fetch ALL code chunks for orgId (no artificial 100/200 limit)
+    // We paginate in batches to avoid hitting Firestore hard limits.
+    const chunks = [];
     try {
-      chunksSnapshot = await db.collection(config.collections.codeChunks)
-        .where('orgId', '==', orgId)
-        .limit(200) // Fetch more for better matches
-        .get();
+      let query = db.collection(config.collections.codeChunks)
+        .where('orgId', '==', orgId);
+
+      let lastDoc = null;
+      const batchSize = 500; // Reasonable batch size; we loop until exhausted
+
+      while (true) {
+        let q = query.orderBy('__name__').limit(batchSize);
+        if (lastDoc) {
+          q = q.startAfter(lastDoc);
+        }
+
+        const snapshot = await q.get();
+        if (snapshot.empty) {
+          break;
+        }
+
+        snapshot.forEach(doc => {
+          const chunkData = doc.data();
+          if (chunkData.embedding && Array.isArray(chunkData.embedding)) {
+            chunks.push({
+              id: doc.id,
+              path: chunkData.path,
+              name: chunkData.name,
+              type: chunkData.type,
+              code: chunkData.code,
+              signature: chunkData.signature,
+              embedding: chunkData.embedding,
+              language: chunkData.language,
+            });
+          }
+        });
+
+        lastDoc = snapshot.docs[snapshot.docs.length - 1];
+
+        // Safety guard: don't pull more than 5000 chunks in one search
+        if (chunks.length >= 5000) {
+          console.warn('[SearchService] Reached 5000 chunk limit for codebase search, stopping pagination');
+          break;
+        }
+      }
     } catch (error) {
       console.error('[SearchService] Error fetching chunks:', error);
       result.success = false;
@@ -223,24 +261,7 @@ async function searchCodebase(query, orgId, topK = 20) {
       return result;
     }
 
-    const chunks = [];
-    chunksSnapshot.forEach(doc => {
-      const chunkData = doc.data();
-      if (chunkData.embedding && Array.isArray(chunkData.embedding)) {
-        chunks.push({
-          id: doc.id,
-          path: chunkData.path,
-          name: chunkData.name,
-          type: chunkData.type,
-          code: chunkData.code,
-          signature: chunkData.signature,
-          embedding: chunkData.embedding,
-          language: chunkData.language,
-        });
-      }
-    });
-
-    console.log(`[SearchService] Found ${chunks.length} chunks with embeddings`);
+    console.log(`[SearchService] Found ${chunks.length} chunks with embeddings for orgId=${orgId}`);
 
     // Calculate cosine similarity
     const similarities = chunks.map(chunk => {
