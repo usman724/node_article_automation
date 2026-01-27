@@ -7,7 +7,7 @@ const path = require('path');
 
 const config = require('./config');
 const { getFirebaseApp } = require('./config/firebase');
-const { articleRoutes } = require('./routes');
+const { articleRoutes, testRoutes } = require('./routes');
 
 // Initialize Express app
 const app = express();
@@ -29,6 +29,7 @@ try {
 
 // Mount routes
 app.use('/', articleRoutes);
+app.use('/test', testRoutes);
 
 // Serve HTML page
 app.get('/', (req, res) => {
@@ -58,10 +59,18 @@ app.use((err, req, res, next) => {
 const PORT = config.port;
 app.listen(PORT, () => {
   console.log(`Backend server running on port ${PORT}`);
-  console.log(`Article generation endpoint: POST http://localhost:${PORT}/generate-article`);
-  console.log(`Articles list endpoint: GET http://localhost:${PORT}/articles`);
-  console.log(`Article detail endpoint: GET http://localhost:${PORT}/articles/:id`);
-  console.log(`Health check endpoint: GET http://localhost:${PORT}/health`);
+  console.log(`\n📝 Article Endpoints:`);
+  console.log(`   POST http://localhost:${PORT}/generate-article`);
+  console.log(`   GET  http://localhost:${PORT}/articles`);
+  console.log(`   GET  http://localhost:${PORT}/articles/:id`);
+  console.log(`\n🧪 Test Endpoints (Phase Testing):`);
+  console.log(`   GET  http://localhost:${PORT}/test (documentation)`);
+  console.log(`   POST http://localhost:${PORT}/test/fetch-data`);
+  console.log(`   POST http://localhost:${PORT}/test/research`);
+  console.log(`   POST http://localhost:${PORT}/test/screenshots`);
+  console.log(`   POST http://localhost:${PORT}/test/article`);
+  console.log(`   POST http://localhost:${PORT}/test/search`);
+  console.log(`\n💚 Health check: GET http://localhost:${PORT}/health`);
 });
 
 module.exports = app;

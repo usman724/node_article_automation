@@ -656,6 +656,95 @@
             border-left-color: #ef5350;
         }
 
+        .log-entry.warning {
+            border-left-color: #ff9800;
+            background: #fff3e0;
+        }
+
+        .btn-stop:hover {
+            background: #d32f2f !important;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(239, 83, 80, 0.4);
+        }
+
+        .btn-resume:hover {
+            background: #388e3c !important;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(76, 175, 80, 0.4);
+        }
+
+        #streamControls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .step-details {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            font-size: 0.9em;
+        }
+
+        .details-content h4 {
+            margin: 10px 0 5px 0;
+            color: #333;
+            font-size: 1em;
+        }
+
+        .source-item, .analysis-item {
+            margin: 8px 0;
+            padding: 8px;
+            background: white;
+            border-radius: 4px;
+            border-left: 3px solid #667eea;
+        }
+
+        .details-content details {
+            margin: 10px 0;
+        }
+
+        .details-content summary {
+            cursor: pointer;
+            color: #667eea;
+            font-weight: 600;
+            padding: 5px;
+        }
+
+        .details-content pre {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 0.85em;
+            margin-top: 5px;
+        }
+
+        .detailed-summary {
+            margin-top: 20px;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .summary-item {
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .summary-item strong {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+        }
+
         .empty-state {
             text-align: center;
             padding: 60px 20px;
@@ -746,7 +835,17 @@
 
             <!-- Progress Section -->
             <div id="progressSection" class="progress-section" style="display: none;">
-                <h3>Generation Progress</h3>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h3 style="margin: 0;">Generation Progress</h3>
+                    <div id="streamControls" style="display: none;">
+                        <button id="stopStreamBtn" class="btn btn-stop" onclick="stopStream()" style="background: #ef5350; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; margin-right: 10px;">
+                            ⏹️ Stop
+                        </button>
+                        <button id="resumeStreamBtn" class="btn btn-resume" onclick="resumeStream()" style="display: none; background: #4caf50; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px;">
+                            ▶️ Resume
+                        </button>
+                    </div>
+                </div>
                 <div class="progress-steps">
                     <div class="progress-step" id="step-fetch_data">
                         <div class="step-icon">📥</div>
@@ -1041,6 +1140,17 @@
             document.getElementById('websiteUrlGroup').style.display = e.target.checked ? 'block' : 'none';
         });
 
+        // Global variables for stream control
+        let currentAbortController = null;
+        let currentReader = null;
+        let streamState = {
+            isStreaming: false,
+            isPaused: false,
+            requestBody: null,
+            lastCompletedStep: null,
+            collectedData: {}
+        };
+
         // Generate article with SSE streaming
         async function generateArticle(event) {
             event.preventDefault();
@@ -1069,10 +1179,17 @@
 
             // Show progress section
             document.getElementById('progressSection').style.display = 'block';
+            document.getElementById('streamControls').style.display = 'flex';
+            document.getElementById('stopStreamBtn').style.display = 'block';
+            document.getElementById('resumeStreamBtn').style.display = 'none';
             document.getElementById('generateForm').querySelector('button[type="submit"]').disabled = true;
             
-            // Reset all steps
-            resetProgressSteps();
+            // Reset all steps if starting fresh
+            if (!streamState.isPaused) {
+                resetProgressSteps();
+                streamState.collectedData = {};
+                streamState.lastCompletedStep = null;
+            }
             
             // Build request body
             const requestBody = {
@@ -1090,6 +1207,14 @@
                 requestBody.websiteUrl = websiteUrl;
             }
 
+            // Store request body for resume
+            streamState.requestBody = requestBody;
+            streamState.isStreaming = true;
+            streamState.isPaused = false;
+
+            // Create abort controller
+            currentAbortController = new AbortController();
+
             // Use fetch with streaming
             try {
                 const response = await fetch(`${API_BASE_URL}/generate-article`, {
@@ -1097,19 +1222,32 @@
                     headers: {
                         'Content-Type': 'application/json'
                     },
-                    body: JSON.stringify(requestBody)
+                    body: JSON.stringify(requestBody),
+                    signal: currentAbortController.signal
                 });
 
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
                 }
 
-                const reader = response.body.getReader();
+                currentReader = response.body.getReader();
                 const decoder = new TextDecoder();
                 let buffer = '';
 
                 while (true) {
-                    const { done, value } = await reader.read();
+                    // Check if stream was stopped
+                    if (streamState.isPaused) {
+                        if (currentReader) {
+                            try {
+                                await currentReader.cancel();
+                            } catch (e) {
+                                console.log('Reader already cancelled');
+                            }
+                        }
+                        break;
+                    }
+
+                    const { done, value } = await currentReader.read();
                     
                     if (done) break;
 
@@ -1130,7 +1268,7 @@
                 }
 
                 // Handle remaining buffer
-                if (buffer.startsWith('data: ')) {
+                if (!streamState.isPaused && buffer.startsWith('data: ')) {
                     try {
                         const data = JSON.parse(buffer.substring(6));
                         handleSSEEvent(data);
@@ -1139,36 +1277,132 @@
                     }
                 }
 
+                // If stream completed normally (not paused)
+                if (!streamState.isPaused) {
+                    streamState.isStreaming = false;
+                    document.getElementById('stopStreamBtn').style.display = 'none';
+                }
+
             } catch (error) {
-                console.error('Error generating article:', error);
-                updateStepStatus('error', 'error', { error: error.message });
-                addLogEntry(`Error: ${error.message}`, 'error');
+                if (error.name === 'AbortError') {
+                    console.log('Stream aborted by user');
+                    addLogEntry('⏹️ Stream stopped by user', 'warning');
+                } else {
+                    console.error('Error generating article:', error);
+                    updateStepStatus('error', 'error', { error: error.message });
+                    addLogEntry(`Error: ${error.message}`, 'error');
+                }
+                streamState.isStreaming = false;
             } finally {
-                document.getElementById('generateForm').querySelector('button[type="submit"]').disabled = false;
+                if (!streamState.isPaused) {
+                    document.getElementById('generateForm').querySelector('button[type="submit"]').disabled = false;
+                }
             }
+        }
+
+        // Stop the stream
+        function stopStream() {
+            // Mark as paused FIRST so any in-flight events are ignored
+            streamState.isPaused = true;
+            streamState.isStreaming = false;
+
+            if (currentAbortController) {
+                try {
+                    currentAbortController.abort();
+                } catch (e) {
+                    console.log('Abort controller error:', e);
+                }
+            }
+            if (currentReader) {
+                currentReader.cancel().catch(() => {});
+            }
+            
+            document.getElementById('stopStreamBtn').style.display = 'none';
+            document.getElementById('resumeStreamBtn').style.display = 'block';
+            // Allow user to start a brand new run if they want
+            const submitBtn = document.getElementById('generateForm').querySelector('button[type="submit"]');
+            if (submitBtn) submitBtn.disabled = false;
+            addLogEntry('⏸️ Stream paused. Click Resume or Generate again to restart.', 'warning');
+        }
+
+        // Resume the stream
+        async function resumeStream() {
+            if (!streamState.requestBody) {
+                alert('No previous request to resume');
+                return;
+            }
+
+            streamState.isPaused = false;
+            document.getElementById('resumeStreamBtn').style.display = 'none';
+            document.getElementById('stopStreamBtn').style.display = 'block';
+            document.getElementById('generateForm').querySelector('button[type="submit"]').disabled = true;
+            
+            addLogEntry('▶️ Resuming stream...', 'success');
+
+            // Note: Since the backend doesn't support resuming from a specific step,
+            // we'll restart from the beginning. In a production system, you'd want
+            // to implement backend support for resuming from a specific step.
+            // For now, we'll restart the entire process.
+            streamState.lastCompletedStep = null;
+            streamState.collectedData = {};
+            
+            // Create a synthetic event to restart
+            const syntheticEvent = { preventDefault: () => {} };
+            await generateArticle(syntheticEvent);
         }
 
         function resetProgressSteps() {
             const steps = ['fetch_data', 'research', 'screenshots', 'article', 'save', 'final'];
             steps.forEach(step => {
                 const stepEl = document.getElementById(`step-${step}`);
-                stepEl.className = 'progress-step waiting';
-                stepEl.querySelector('.step-status').textContent = 'Waiting...';
+                if (stepEl) {
+                    stepEl.className = 'progress-step waiting';
+                    const statusEl = stepEl.querySelector('.step-status');
+                    if (statusEl) {
+                        statusEl.textContent = 'Waiting...';
+                    }
+                }
             });
-            document.getElementById('research-substeps').innerHTML = '';
-            document.getElementById('screenshots-substeps').innerHTML = '';
-            document.getElementById('progressLog').innerHTML = '';
+            const researchSubsteps = document.getElementById('research-substeps');
+            if (researchSubsteps) researchSubsteps.innerHTML = '';
+            const screenshotsSubsteps = document.getElementById('screenshots-substeps');
+            if (screenshotsSubsteps) screenshotsSubsteps.innerHTML = '';
+            const progressLog = document.getElementById('progressLog');
+            if (progressLog) progressLog.innerHTML = '';
         }
 
         function handleSSEEvent(data) {
+            // If stream is paused, ignore any further SSE events
+            if (streamState.isPaused) {
+                return;
+            }
+
             const step = data.step;
             const status = data.status;
             
             addLogEntry(`${step}: ${status}`, status === 'error' ? 'error' : 'success');
             
+            // Store detailed data for display
+            if (data.result) {
+                storeStepDetails(step, data.result);
+                // Store data for potential resume
+                streamState.collectedData[step] = data.result;
+            }
+            
+            // Track last completed step
+            if (status === 'complete' && step !== 'final') {
+                streamState.lastCompletedStep = step;
+            }
+            
             if (step === 'final' && data.success) {
                 updateStepStatus('final', 'complete', data);
                 addLogEntry(`✅ Article generated successfully! ID: ${data.articleId}`, 'success');
+                // Show detailed summary
+                showDetailedSummary(data);
+                // Hide stream controls
+                document.getElementById('streamControls').style.display = 'none';
+                streamState.isStreaming = false;
+                streamState.isPaused = false;
                 // Reload articles list
                 setTimeout(() => {
                     loadArticles();
@@ -1177,8 +1411,163 @@
                 }, 1000);
             } else if (step === 'error') {
                 updateStepStatus('error', 'error', data);
+                streamState.isStreaming = false;
+                document.getElementById('streamControls').style.display = 'none';
             } else {
                 updateStepStatus(step, status, data);
+            }
+        }
+
+        // Store detailed step data
+        const stepDetails = {};
+        function storeStepDetails(step, result) {
+            stepDetails[step] = result;
+            
+            // Update step display with details
+            const stepEl = document.getElementById(`step-${step}`);
+            if (stepEl && result) {
+                // Add expandable details section
+                let detailsSection = stepEl.querySelector('.step-details');
+                if (!detailsSection) {
+                    detailsSection = document.createElement('div');
+                    detailsSection.className = 'step-details';
+                    detailsSection.style.display = 'none';
+                    stepEl.querySelector('.step-content').appendChild(detailsSection);
+                }
+                
+                // Build details HTML based on step type
+                let detailsHtml = '';
+                if (step === 'fetch_data' && result.sources) {
+                    detailsHtml = '<div class="details-content"><h4>Sources Found:</h4>';
+                    for (const [source, sourceData] of Object.entries(result.sources)) {
+                        if (sourceData.found) {
+                            detailsHtml += `<div class="source-item">
+                                <strong>${source.toUpperCase()}:</strong> ${sourceData.count} items
+                                <small>(${result.timing?.durationMs || 0}ms)</small>
+                            </div>`;
+                        }
+                    }
+                    detailsHtml += '</div>';
+                } else if (step === 'research' && result.analyses) {
+                    detailsHtml = '<div class="details-content"><h4>Analyses Performed:</h4>';
+                    for (const [source, analysis] of Object.entries(result.analyses)) {
+                        if (analysis && analysis.analyzed) {
+                            detailsHtml += `<div class="analysis-item">
+                                <strong>${source.toUpperCase()}:</strong> 
+                                ${JSON.stringify(analysis.stats || {})}
+                            </div>`;
+                        }
+                    }
+                    if (result.searches) {
+                        detailsHtml += '<h4>Searches:</h4>';
+                        if (result.searches.webSearch) {
+                            detailsHtml += `<div>Web: ${result.searches.webSearch.summary.urlsSuccessful} URLs</div>`;
+                        }
+                        if (result.searches.codebaseSearch) {
+                            detailsHtml += `<div>Codebase: ${result.searches.codebaseSearch.summary.chunksFound} chunks</div>`;
+                        }
+                        if (result.searches.seoKeywords) {
+                            detailsHtml += `<div>SEO: ${result.searches.seoKeywords.primaryKeywords.join(', ')}</div>`;
+                        }
+                    }
+                    if (result.synthesis) {
+                        detailsHtml += `<h4>Synthesis:</h4>`;
+                        detailsHtml += `<div>Model: ${result.synthesis.model || 'N/A'}</div>`;
+                        detailsHtml += `<div>Tokens: ${result.synthesis.tokensUsed?.total || 0}</div>`;
+                        if (result.synthesis.fullPrompt) {
+                            detailsHtml += `<details><summary>View Prompt</summary><pre>${escapeHtml(result.synthesis.fullPrompt)}</pre></details>`;
+                        }
+                    }
+                    // Always include raw JSON for full inspection
+                    detailsHtml += `<details><summary>View Raw JSON</summary><pre>${escapeHtml(JSON.stringify(result, null, 2))}</pre></details>`;
+                    detailsHtml += '</div>';
+                } else if (step === 'screenshots' && result.planning) {
+                    detailsHtml = '<div class="details-content">';
+                    detailsHtml += `<div>Planned: ${result.summary?.planned || 0} screenshots</div>`;
+                    detailsHtml += `<div>Captured: ${result.summary?.captured || 0} screenshots</div>`;
+                    if (result.planning.promptUsed) {
+                        detailsHtml += `<details><summary>View Planning Prompt</summary><pre>${escapeHtml(result.planning.promptUsed)}</pre></details>`;
+                    }
+                    detailsHtml += `<details><summary>View Raw JSON</summary><pre>${escapeHtml(JSON.stringify(result, null, 2))}</pre></details>`;
+                    detailsHtml += '</div>';
+                } else if (step === 'article' && result.generation) {
+                    detailsHtml = '<div class="details-content">';
+                    detailsHtml += `<div>Model: ${result.generation.model || 'N/A'}</div>`;
+                    detailsHtml += `<div>Tokens: ${result.generation.tokensUsed?.total || 0}</div>`;
+                    detailsHtml += `<div>Length: ${result.article?.length || 0} chars</div>`;
+                    if (result.generation.systemPromptUsed) {
+                        detailsHtml += `<details><summary>View System Prompt</summary><pre>${escapeHtml(result.generation.systemPromptUsed)}</pre></details>`;
+                    }
+                    if (result.generation.userPromptUsed) {
+                        detailsHtml += `<details><summary>View User Prompt</summary><pre>${escapeHtml(result.generation.userPromptUsed)}</pre></details>`;
+                    }
+                    detailsHtml += `<details><summary>View Raw JSON</summary><pre>${escapeHtml(JSON.stringify(result, null, 2))}</pre></details>`;
+                    detailsHtml += '</div>';
+                }
+                
+                if (detailsHtml) {
+                    detailsSection.innerHTML = detailsHtml;
+                    
+                    // Add toggle button
+                    let toggleBtn = stepEl.querySelector('.toggle-details');
+                    if (!toggleBtn) {
+                        toggleBtn = document.createElement('button');
+                        toggleBtn.className = 'toggle-details';
+                        toggleBtn.textContent = '📊 View Details';
+                        toggleBtn.style.cssText = 'margin-top: 10px; padding: 5px 10px; background: #667eea; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.85em;';
+                        toggleBtn.onclick = () => {
+                            const isVisible = detailsSection.style.display !== 'none';
+                            detailsSection.style.display = isVisible ? 'none' : 'block';
+                            toggleBtn.textContent = isVisible ? '📊 View Details' : '📊 Hide Details';
+                        };
+                        stepEl.querySelector('.step-content').appendChild(toggleBtn);
+                    }
+                }
+            }
+        }
+
+        function showDetailedSummary(finalData) {
+            if (!finalData.pipeline) return;
+            
+            const summaryHtml = `
+                <div class="detailed-summary" style="margin-top: 20px; padding: 20px; background: #f8f9fa; border-radius: 8px;">
+                    <h3>📊 Generation Summary</h3>
+                    <div class="summary-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
+                        <div class="summary-item">
+                            <strong>Fetch Data:</strong><br>
+                            ${finalData.pipeline.fetchData.durationMs}ms<br>
+                            ${finalData.pipeline.fetchData.sourcesFound.length} sources<br>
+                            ${finalData.pipeline.fetchData.documentsFound} documents
+                        </div>
+                        <div class="summary-item">
+                            <strong>Research:</strong><br>
+                            ${finalData.pipeline.research.durationMs}ms<br>
+                            ${finalData.pipeline.research.confidence} confidence<br>
+                            ${finalData.pipeline.research.synthesisTokens || 0} tokens
+                        </div>
+                        <div class="summary-item">
+                            <strong>Screenshots:</strong><br>
+                            ${finalData.pipeline.screenshots.durationMs}ms<br>
+                            ${finalData.pipeline.screenshots.captured || 0} captured
+                        </div>
+                        <div class="summary-item">
+                            <strong>Article:</strong><br>
+                            ${finalData.pipeline.article.durationMs}ms<br>
+                            ${finalData.pipeline.article.wordCount || 0} words<br>
+                            ${finalData.pipeline.article.tokensUsed?.total || 0} tokens
+                        </div>
+                        <div class="summary-item">
+                            <strong>Total:</strong><br>
+                            ${finalData.totalDurationMs}ms<br>
+                            Article ID: ${finalData.articleId}
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            const progressSection = document.getElementById('progressSection');
+            if (progressSection) {
+                progressSection.insertAdjacentHTML('beforeend', summaryHtml);
             }
         }
 
