@@ -101,6 +101,12 @@ router.post('/research', async (req, res) => {
         success: result.success,
         timing: result.timing,
         input: result.input,
+        plan: result.plan ? {
+          kind: result.plan.kind,
+          enabledSources: result.plan.enabledSources,
+          tasks: result.plan.tasks,
+          classification: result.plan.classification,
+        } : null,
         analyses: Object.fromEntries(
           Object.entries(result.analyses).map(([key, value]) => [
             key,

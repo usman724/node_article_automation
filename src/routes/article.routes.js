@@ -124,12 +124,31 @@ router.post('/generate-article', async (req, res) => {
         sendEvent
       );
 
+      // Send research plan event immediately after plan is built
+      if (researchResult.plan) {
+        sendEvent('research', 'plan', {
+          plan: {
+            kind: researchResult.plan.kind,
+            enabledSources: researchResult.plan.enabledSources,
+            tasks: researchResult.plan.tasks,
+            classification: researchResult.plan.classification,
+          },
+          message: `Research plan: ${researchResult.plan.kind} query with ${researchResult.plan.enabledSources.length} enabled sources`,
+        });
+      }
+
       // Send complete research result with all search data
       sendEvent('research', 'complete', {
         result: {
           success: researchResult.success,
           timing: researchResult.timing,
           input: researchResult.input,
+          plan: researchResult.plan ? {
+            kind: researchResult.plan.kind,
+            enabledSources: researchResult.plan.enabledSources,
+            tasks: researchResult.plan.tasks,
+            classification: researchResult.plan.classification,
+          } : null,
           analyses: Object.fromEntries(
             Object.entries(researchResult.analyses).map(([key, value]) => [
               key,

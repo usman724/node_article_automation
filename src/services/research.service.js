@@ -5,6 +5,7 @@
 const OpenAI = require('openai');
 const config = require('../config');
 const searchService = require('./search.service');
+const { buildResearchExecutionPlan, ResearchSource } = require('../utils/researchPlan');
 
 const openai = new OpenAI({ apiKey: config.openai.apiKey });
 
@@ -19,6 +20,12 @@ async function performResearch(integrationResult, userMessage, articleType, send
   // Extract rawData from the new integration result format
   const integrationData = integrationResult.rawData || integrationResult;
 
+  // Build research execution plan (classify query and determine enabled sources)
+  const planStart = Date.now();
+  const researchPlan = await buildResearchExecutionPlan(userMessage, articleType);
+  const enabledSources = new Set(researchPlan.enabledSources);
+  console.log(`[ResearchService] Research plan: kind=${researchPlan.kind}, enabledSources=${Array.from(enabledSources).join(', ')}`);
+
   // Result structure - detailed for frontend display
   const result = {
     success: true,
@@ -26,12 +33,20 @@ async function performResearch(integrationResult, userMessage, articleType, send
       startedAt: new Date().toISOString(),
       completedAt: null,
       durationMs: 0,
-      phases: {},
+      phases: {
+        planning: Date.now() - planStart,
+      },
     },
     input: {
       userMessage,
       articleType,
       totalDocuments: integrationData.length,
+    },
+    plan: {
+      kind: researchPlan.kind,
+      enabledSources: researchPlan.enabledSources,
+      tasks: researchPlan.tasks,
+      classification: researchPlan.classification,
     },
     analyses: {
       github: null,
@@ -75,8 +90,8 @@ async function performResearch(integrationResult, userMessage, articleType, send
     featurebase: integrationData.filter(d => d.source === 'featurebase'),
   };
 
-  // GitHub/Codebase analysis
-  if (dataBySource.github.length > 0) {
+  // GitHub/Codebase analysis (only if enabled)
+  if (enabledSources.has(ResearchSource.GITHUB) && dataBySource.github.length > 0) {
     const phaseStart = Date.now();
     if (sendEvent) {
       sendEvent('research', 'progress', {
@@ -185,8 +200,8 @@ async function performResearch(integrationResult, userMessage, articleType, send
     }
   }
 
-  // Jira analysis
-  if (dataBySource.jira.length > 0) {
+  // Jira analysis (only if enabled)
+  if (enabledSources.has(ResearchSource.JIRA) && dataBySource.jira.length > 0) {
     const phaseStart = Date.now();
     if (sendEvent) {
       sendEvent('research', 'progress', {
@@ -239,8 +254,8 @@ async function performResearch(integrationResult, userMessage, articleType, send
     }
   }
 
-  // Slack analysis
-  if (dataBySource.slack.length > 0) {
+  // Slack analysis (only if enabled)
+  if (enabledSources.has(ResearchSource.SLACK) && dataBySource.slack.length > 0) {
     const phaseStart = Date.now();
     if (sendEvent) {
       sendEvent('research', 'progress', {
@@ -289,8 +304,8 @@ async function performResearch(integrationResult, userMessage, articleType, send
     }
   }
 
-  // Linear analysis
-  if (dataBySource.linear.length > 0) {
+  // Linear analysis (only if enabled)
+  if (enabledSources.has(ResearchSource.LINEAR) && dataBySource.linear.length > 0) {
     const phaseStart = Date.now();
     if (sendEvent) {
       sendEvent('research', 'progress', {
@@ -339,9 +354,17 @@ async function performResearch(integrationResult, userMessage, articleType, send
     }
   }
 
-  // Analyze other sources (discord, crisp, helpscout, missive, featurebase)
-  for (const source of ['discord', 'crisp', 'helpscout', 'missive', 'featurebase']) {
-    if (dataBySource[source].length > 0) {
+  // Analyze other sources (discord, crisp, helpscout, missive, featurebase) - only if enabled
+  const otherSourcesMap = {
+    discord: ResearchSource.DISCORD,
+    crisp: ResearchSource.CRISP,
+    helpscout: ResearchSource.HELPSCOUT,
+    missive: ResearchSource.MISSIVE,
+    featurebase: ResearchSource.FEATUREBASE,
+  };
+
+  for (const [source, researchSource] of Object.entries(otherSourcesMap)) {
+    if (enabledSources.has(researchSource) && dataBySource[source].length > 0) {
       const phaseStart = Date.now();
       result.analyses[source] = {
         analyzed: true,
@@ -392,7 +415,8 @@ async function performResearch(integrationResult, userMessage, articleType, send
     });
   }
 
-  if (uniqueUrls.length > 0) {
+  // Web search (only if enabled)
+  if (enabledSources.has(ResearchSource.WEB_SEARCH) && uniqueUrls.length > 0) {
     try {
       webSearchResult = await searchService.performWebSearch(
         [userMessage || ''],
@@ -416,16 +440,16 @@ async function performResearch(integrationResult, userMessage, articleType, send
     }
   }
 
-  // SEO keyword analysis
-  if (userMessage && sendEvent) {
-    sendEvent('research', 'progress', {
-      subStep: 'seo',
-      message: 'Analyzing SEO keywords...',
-      progressStatus: 'in_progress',
-    });
-  }
+  // SEO keyword analysis (only if enabled)
+  if (enabledSources.has(ResearchSource.SEO) && userMessage) {
+    if (sendEvent) {
+      sendEvent('research', 'progress', {
+        subStep: 'seo',
+        message: 'Analyzing SEO keywords...',
+        progressStatus: 'in_progress',
+      });
+    }
 
-  if (userMessage) {
     try {
       seoKeywordsResult = await searchService.analyzeSEOKeywords(userMessage);
       result.timing.phases.seo = Date.now() - searchStart;
@@ -446,34 +470,36 @@ async function performResearch(integrationResult, userMessage, articleType, send
     }
   }
 
-  // Codebase semantic search (if orgId available)
-  const githubData = integrationData.filter(d => d.source === 'github' && d.type === 'codebase_job');
-  if (githubData.length > 0 && userMessage) {
-    const orgId = githubData[0].orgId;
-    if (orgId && sendEvent) {
-      sendEvent('research', 'progress', {
-        subStep: 'codebase_search',
-        message: 'Performing semantic codebase search...',
-        progressStatus: 'in_progress',
-      });
-    }
-
-    try {
-      codebaseSearchResult = await searchService.searchCodebase(userMessage, orgId, 20);
-      result.timing.phases.codebaseSearch = Date.now() - searchStart;
-
-      if (sendEvent) {
+  // Codebase semantic search (only if enabled and orgId available)
+  if (enabledSources.has(ResearchSource.CODEBASE_SEARCH)) {
+    const githubData = integrationData.filter(d => d.source === 'github' && d.type === 'codebase_job');
+    if (githubData.length > 0 && userMessage) {
+      const orgId = githubData[0].orgId;
+      if (orgId && sendEvent) {
         sendEvent('research', 'progress', {
           subStep: 'codebase_search',
-          message: `Codebase search complete: ${codebaseSearchResult.summary.chunksFound} chunks found`,
-          progressStatus: 'complete',
-          data: codebaseSearchResult.summary,
+          message: 'Performing semantic codebase search...',
+          progressStatus: 'in_progress',
         });
       }
-    } catch (error) {
-      console.error('[ResearchService] Codebase search error:', error);
-      result.errors = result.errors || [];
-      result.errors.push({ phase: 'codebase_search', error: error.message });
+
+      try {
+        codebaseSearchResult = await searchService.searchCodebase(userMessage, orgId, 20);
+        result.timing.phases.codebaseSearch = Date.now() - searchStart;
+
+        if (sendEvent) {
+          sendEvent('research', 'progress', {
+            subStep: 'codebase_search',
+            message: `Codebase search complete: ${codebaseSearchResult.summary.chunksFound} chunks found`,
+            progressStatus: 'complete',
+            data: codebaseSearchResult.summary,
+          });
+        }
+      } catch (error) {
+        console.error('[ResearchService] Codebase search error:', error);
+        result.errors = result.errors || [];
+        result.errors.push({ phase: 'codebase_search', error: error.message });
+      }
     }
   }
 
